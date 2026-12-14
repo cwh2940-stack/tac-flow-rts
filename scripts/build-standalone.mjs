@@ -1,0 +1,10 @@
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+const root=resolve('.');let html=readFileSync(resolve(root,'dist/index.html'),'utf8');
+const script=html.match(/<script[^>]*src="([^"]+)"[^>]*><\/script>/);const style=html.match(/<link[^>]*href="([^"]+\.css)"[^>]*>/);
+if(!script||!style)throw new Error('Build output must contain a single entry script and stylesheet.');
+const js=readFileSync(resolve(root,'dist',script[1].replace(/^\//,'')),'utf8').replaceAll('</script','<\\/script');
+const css=readFileSync(resolve(root,'dist',style[1].replace(/^\//,'')),'utf8');
+const notices=readFileSync(resolve(root,'THIRD-PARTY-NOTICES.txt'),'utf8').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+html=html.replace(script[0],()=>`<script type="module">${js}</script>`).replace(style[0],()=>`<style>${css}</style>`).replace('</body>',`<template id="third-party-notices">${notices}</template></body>`);
+mkdirSync('public-demo',{recursive:true});writeFileSync('public-demo/TAC-FLOW.html',html);console.log('Updated public-demo/TAC-FLOW.html');
