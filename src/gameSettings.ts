@@ -11,28 +11,28 @@ export type ForceConfig = {
 };
 export const equipment = {
   scout: {
-    label: "정찰형",
+    label: "빠른형",
     hp: 75,
     drain: 0.8,
     armor: 1.3,
     speed: 42,
-    description: "빠른 기본 속도 · 낮은 내구도 · 낮은 소모",
+    description: "빠른 기본 속도 · 낮은 체력 · 낮은 소모",
   },
   balanced: {
-    label: "균형형",
+    label: "기본형",
     hp: 100,
     drain: 1,
     armor: 1,
     speed: 32,
-    description: "속도·에너지·내구도의 균형",
+    description: "속도·에너지·체력의 균형",
   },
   heavy: {
-    label: "돌파형",
+    label: "튼튼한형",
     hp: 150,
     drain: 1.25,
     armor: 0.65,
     speed: 24,
-    description: "느린 기본 속도 · 높은 내구도 · 높은 소모",
+    description: "느린 기본 속도 · 높은 체력 · 높은 소모",
   },
 };
 export const defaultForces: ForceConfig = {
@@ -89,7 +89,7 @@ export function configureUnits(
       selected: i === 0,
       data: {
         ...n.data,
-        name: `Blue ${String(i + 1).padStart(2, "0")} · ${equipment[config.equipment].label}`,
+        name: `내 캐릭터 ${i + 1} · ${equipment[config.equipment].label}`,
         speed: config.speed,
         battery: config.energy,
         radius: config.sensorRange,

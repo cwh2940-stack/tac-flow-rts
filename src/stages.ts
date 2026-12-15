@@ -29,12 +29,12 @@ export function ensureStages(nodes: TacticalNode[], edges: Edge[]) {
     n.data = {
       ...n.data,
       stage: i + 1,
-      name: ["1차 접촉 판단", "2차 경로 재평가", "3차 최종 진입"][i],
+      name: ["첫 번째 선택", "두 번째 선택", "마지막 선택"][i],
       x: spawn.data.x + (goal.data.x - spawn.data.x) * t,
       y: spawn.data.y + (goal.data.y - spawn.data.y) * t,
       radius: 24,
       description:
-        "우회 경로와 무관하게 진행 유닛이 통과하는 필수 게임 분기입니다.",
+        "도착점으로 가는 중에 이동 방법을 고르는 곳이에요.",
     };
     return n;
   });

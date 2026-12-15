@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowRight, CircleHelp, Shield, Sparkles, X } from "lucide-react";
+import { CircleHelp, Shield, Sparkles, X } from "lucide-react";
 import { useStore } from "./store";
 import { distance } from "./navigation";
+import {PracticeDecisionTip} from "./PracticeGuide";
 import { AARReport } from "./RunTools";
 import { timestamp } from "./simulation";
 import { difficulties, generateMap, themes } from "./scenarios";
@@ -25,6 +26,7 @@ export function Dialog({
     const element = ref.current;
     element?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (element !== [...document.querySelectorAll('[role="dialog"]')].at(-1)) return;
       if (e.key === "Escape" && close) {
         e.preventDefault();
         close();
@@ -32,7 +34,7 @@ export function Dialog({
       if (e.key === "Tab" && element) {
         const controls = [
           ...element.querySelectorAll<HTMLElement>(
-            'button:not(:disabled),input,select,textarea,[tabindex="0"]',
+            'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]',
           ),
         ];
         const first = controls[0],
@@ -61,7 +63,7 @@ export function Dialog({
     };
   }, []);
   return (
-    <div className="modal-backdrop game-backdrop">
+    <div className={`modal-backdrop game-backdrop ${className.includes("practice-intro-dialog")?"practice-modal-layer":""}`}>
       <div
         ref={ref}
         tabIndex={-1}
@@ -96,40 +98,40 @@ export function DecisionModal() {
     zone = s.nodes.find((n) => n.id === s.decision!.zoneId)!,
     goal = s.nodes.find((n) => n.id === d.targetId)!;
   return (
-    <Dialog title="AI 전략 어드바이저" className="advisor-dialog">
+    <Dialog title="이동 방법 고르기" className="advisor-dialog">
       <div className="dialog-kicker">
         <span className="status-dot" />
-        LOCAL AI · BRANCH {s.decision.stage}/{s.decision.totalStages} · PLAYER
-        DECISION
+        선택 {s.decision.stage}/{s.decision.totalStages} · 방법을 고를 때까지 잠깐 멈춰요
       </div>
       <div className="advisor-heading">
         <div className="ai-orb">
           <Sparkles size={23} />
         </div>
         <div>
-          <h2>AI 전략 어드바이저</h2>
+          <h2>이동 방법 고르기</h2>
           <p>
             {unit.data.name}이 <b>{zone.data.name}</b>에 진입했습니다.
           </p>
         </div>
       </div>
+      <PracticeDecisionTip/>
       <div className="unit-stats">
         <div>
-          <span>HP / 에너지</span>
+          <span>체력 / 에너지</span>
           <b>
             {d.hp.toFixed(0)} <small>/ {d.battery.toFixed(1)}%</small>
           </b>
         </div>
         <div>
-          <span>Goal까지 거리</span>
+          <span>도착점까지 남은 거리</span>
           <b>
-            {distance(d, goal.data).toFixed(0)} <small>u</small>
+            {distance(d, goal.data).toFixed(0)} <small>거리</small>
           </b>
         </div>
         <div>
-          <span>현재 위험도</span>
+          <span>지금 상태</span>
           <b className="danger-text">
-            {d.hp < 35 || d.battery < 25 ? "HIGH" : "ELEVATED"}
+            {d.hp < 35 || d.battery < 25 ? "조심해야 해요" : "선택할 시간이에요"}
           </b>
         </div>
         <div>
@@ -147,11 +149,11 @@ export function DecisionModal() {
             onClick={() => s.choose(o.id)}
           >
             <div className="option-top">
-              <span>OPTION {o.id}</span>
+              <span>방법 {{A:1,B:2,C:3}[o.id]}</span>
               {o.recommended && (
                 <b>
                   <Sparkles size={11} />
-                  AI 추천
+                  추천
                 </b>
               )}
             </div>
@@ -164,35 +166,35 @@ export function DecisionModal() {
               </b>
               <span>
                 {o.strategy === "retreat"
-                  ? "보호 복귀 생존율"
-                  : "다음 구간 예상 성공률"}
+                  ? "안전하게 돌아오는 정도"
+                  : "다음 지점까지 갈 수 있는 정도"}
               </span>
             </div>
             <dl>
               <div>
-                <dt>예상 잔여 에너지</dt>
+                <dt>도착 후 남을 에너지</dt>
                 <dd>{o.energy.toFixed(1)}%</dd>
               </div>
               <div>
-                <dt>예상 소요 시간</dt>
+                <dt>다음 지점까지 걸릴 시간</dt>
                 <dd>{seconds(o.seconds)}</dd>
               </div>
               <div>
-                <dt>게임 속도 / 소모</dt>
+                <dt>빠르기 / 쓰는 에너지</dt>
                 <dd>
-                  ×{o.speedFactor} / {o.drain.toFixed(2)}%/s
+                  ×{o.speedFactor} / {o.drain.toFixed(2)}%/초
                 </dd>
               </div>
             </dl>
             <p>{o.reason}</p>
             {o.strategy === "retreat" && (
               <span className="retreat-note">
-                미션 성공률 0% · 추가 HP 피해 없음
+                도착점에는 가지 않아요 · 체력은 그대로
               </span>
             )}
             <span className="option-select">
-              {o.available ? "이 전략으로 계속" : "경로 생성 불가"}
-              <ArrowRight size={14} />
+              {o.available ? "이 방법으로 갈게요" : "지금은 이 길로 갈 수 없어요"}
+
             </span>
           </button>
         ))}
@@ -200,8 +202,7 @@ export function DecisionModal() {
       <div className="model-note">
         <CircleHelp size={14} />
         <p>
-          모든 분석은 로컬 수식의 게임 추정 점수입니다. 잔량·시간은 다음 분기
-          또는 Goal까지의 예상이며, 후퇴 100%는 가상 보호 규칙입니다.
+          숫자는 게임 규칙으로 계산한 예상값이에요. 다음 선택 지점이나 도착점까지를 기준으로 해요. 돌아오기는 게임 규칙에 따라 안전하게 보호돼요.
         </p>
       </div>
       <button
@@ -209,17 +210,17 @@ export function DecisionModal() {
         aria-expanded={showBasis}
         onClick={() => setShowBasis(!showBasis)}
       >
-        {showBasis ? "계산 근거 닫기" : "계산 근거 보기"}
+        {showBasis ? "설명 접기" : "숫자가 나온 이유 보기"}
       </button>
       {showBasis && (
         <div className="calculation-basis">
           <p>
-            <b>장비·감지·유닛 수:</b> 소모 배율 {d.gearDrain.toFixed(2)}, 장갑
+            <b>캐릭터 종류·감지 거리·개수:</b> 소모 배율 {d.gearDrain.toFixed(2)}, 보호
             배율 {d.armorFactor.toFixed(2)}, 감지 반응{" "}
             {d.sensorFactor.toFixed(3)}, 팀 지원 {d.supportFactor.toFixed(3)}
           </p>
           <p>
-            시간 = 다음 판단 경계까지 경로 거리 ÷ (설정 Speed × 선택 속도 배율)
+            시간 = 다음 판단 경계까지 경로 거리 ÷ (설정한 빠르기 × 선택 속도 배율)
             + 대기 시간
           </p>
           <p>
@@ -227,31 +228,31 @@ export function DecisionModal() {
             배율
           </p>
           <p>
-            피해 = 구역 노출 시간 × (돌파 5, 그 외 6) × 장갑 × 감지 반응 × 팀
+            피해 = 구역 노출 시간 × (돌파 5, 그 외 6) × 보호 × 감지 반응 × 팀
             지원
           </p>
           <p>
-            성공 점수 = clamp(100 × 에너지 충족률 × HP 충족률 − 노출 피해 패널티
+            성공 점수 = 0~99 사이로 제한(100 × 에너지 충족률 × 체력 충족률 − 노출 피해 패널티
             − 낮은 잔량 패널티 + 감지 보너스, 0, 99). 보호 복귀는 100점 고정.
           </p>
           {s.decision.options.map((o) => (
             <div key={o.id}>
               <b>
-                Option {o.id} → {o.toLabel}
+                방법 {{A:1,B:2,C:3}[o.id]} · {o.toLabel}
               </b>
               <span>
-                거리 {o.distance.toFixed(1)}u / 속도{" "}
-                {o.effectiveSpeed.toFixed(1)}u/s / 노출{" "}
-                {o.exposureSeconds.toFixed(2)}s / 소모 {o.cost.toFixed(2)}% /
-                예상 HP 손실 {o.hpLoss.toFixed(2)} / 회복 {o.regen}%
+                거리 {o.distance.toFixed(1)}거리 / 속도{" "}
+                {o.effectiveSpeed.toFixed(1)}거리/초 / 노출{" "}
+                {o.exposureSeconds.toFixed(2)}초 / 소모 {o.cost.toFixed(2)}% /
+                예상 체력 감소 {o.hpLoss.toFixed(2)} / 회복 {o.regen}%
               </span>
             </div>
           ))}
         </div>
       )}
       <div className="dialog-bottom">
-        <span>전략을 선택할 때까지 시간과 상태가 유지됩니다.</span>
-        <button onClick={s.reset}>게임 초기화</button>
+        <span>카드 하나를 누를 때까지 캐릭터는 기다려요.</span>
+        <div><button onClick={s.openPracticeIntro}>초보자 연습</button><button onClick={s.reset}>처음부터 다시 하기</button></div>
       </div>
     </Dialog>
   );
@@ -259,7 +260,7 @@ export function DecisionModal() {
 
 export function ResultModal() {
   const s = useStore();
-  const record = s.history.find((r) => r.id === s.reviewId);
+  const record = s.practice?s.practiceReport:s.history.find((r) => r.id === s.reviewId);
   if (!s.resultOpen || !record) return null;
   return <AARReport record={record} close={s.closeResult} />;
 }
@@ -267,14 +268,14 @@ export function GenerateModal({ close }: { close: () => void }) {
   const s = useStore();
   const [request, setRequest] = useState<MapRequest>({ ...s.mapSettings });
   return (
-    <Dialog title="AI 맵 생성기" close={close} className="generator-dialog">
+    <Dialog title="새 게임판 만들기" close={close} className="generator-dialog">
       <div className="ai-orb">
         <Sparkles size={25} />
       </div>
-      <div className="dialog-kicker">LOCAL AI · ZERO API · 3 BRANCHES</div>
-      <h2>3단계 로컬 맵 생성</h2>
+      <div className="dialog-kicker">인터넷 없이 바로 만드는 게임판</div>
+      <h2>{s.practice?"초보자 연습 지도 만들기":"새 게임판 만들기"}</h2>
       <p>
-        모든 맵은 접촉 → 방해 구역 → 최종 진입의 3단계 판단 지점을 가집니다.
+        각 게임판에는 길을 고르는 지점이 세 번 나와요.
       </p>
       <form
         onSubmit={(e) => {
@@ -284,10 +285,11 @@ export function GenerateModal({ close }: { close: () => void }) {
         }}
       >
         <label className="field">
-          맵 테마
+          어떤 장소에서 할까요?
           <select
-            aria-label="맵 테마"
-            value={request.theme}
+            disabled={!!s.practice}
+            aria-label="어떤 장소에서 할까요?"
+            value={s.practice?"coast":request.theme}
             onChange={(e) =>
               setRequest({
                 ...request,
@@ -303,10 +305,11 @@ export function GenerateModal({ close }: { close: () => void }) {
           </select>
         </label>
         <label className="field">
-          난이도
+          얼마나 어렵게 할까요?
           <select
-            aria-label="난이도"
-            value={request.difficulty}
+            disabled={!!s.practice}
+            aria-label="얼마나 어렵게 할까요?"
+            value={s.practice?"easy":request.difficulty}
             onChange={(e) =>
               setRequest({
                 ...request,
@@ -322,9 +325,10 @@ export function GenerateModal({ close }: { close: () => void }) {
           </select>
         </label>
         <label className="field">
-          로컬 규칙 설명 (선택)
+          원하는 지도가 있나요? (선택)
           <textarea
-            aria-label="로컬 맵 설명"
+            disabled={!!s.practice}
+            aria-label="원하는 지도 설명"
             value={request.prompt}
             maxLength={500}
             rows={3}
@@ -334,19 +338,17 @@ export function GenerateModal({ close }: { close: () => void }) {
         </label>
         <div className="api-state">
           <span className="status-dot" />
-          브라우저 로컬 생성 · 네트워크 요청 없음
+          인터넷이나 별도 가입 없이 바로 만들어요.
         </div>
         <div className="model-note">
           <Shield size={14} />
           <p>
-            유닛 조건은 유지하며 맵만 교체합니다. 진행을 계속하는 유닛은
-            우회해도 다음 단계에 도달합니다. 후퇴·에너지/HP 소진은 조기 종료될
-            수 있습니다.
+            캐릭터 설정은 그대로 두고 게임판만 바꿔요. 길을 세 번 골라 도착점까지 가보세요. 돌아가거나 체력·에너지가 다 떨어지면 먼저 끝나요.
           </p>
         </div>
         <button className="button ai-button generator-submit" type="submit">
           <Sparkles size={16} />
-          로컬 맵 생성
+          {s.practice?"연습 지도 만들기":"이 게임판으로 정하기"}
         </button>
       </form>
     </Dialog>

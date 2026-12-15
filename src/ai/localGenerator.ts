@@ -16,11 +16,11 @@ export type GameMap = {
   settings: MapRequest;
 };
 export const themes = {
-  coast: "해안 거점 돌파",
-  city: "도심 방어선 돌파",
-  night: "야간 침투",
+  coast: "바닷가 길찾기",
+  city: "도시 길찾기",
+  night: "밤길 찾아가기",
 };
-export const difficulties = { easy: "초급", medium: "중급", hard: "고급" };
+export const difficulties = { easy: "쉬움", medium: "보통", hard: "어려움" };
 export const defaultMapSettings: MapRequest = {
   theme: "coast",
   difficulty: "medium",
@@ -28,7 +28,7 @@ export const defaultMapSettings: MapRequest = {
 };
 export function presetMap(
   request: MapRequest,
-  notice = "로컬 규칙으로 3단계 분기 맵을 생성했습니다.",
+  notice = "세 번 선택하며 진행하는 게임판을 만들었습니다.",
 ): GameMap {
   const tier = { easy: 0, medium: 1, hard: 2 }[request.difficulty];
   const goal = { coast: [900, 240], city: [700, 550], night: [1000, 70] }[
@@ -60,11 +60,11 @@ export function presetMap(
     n.data = {
       ...n.data,
       stage: i + 1,
-      name: ["1차 정찰·접촉", "2차 방해 구역", "3차 최종 거점 진입"][i],
+      name: ["첫 번째 선택", "두 번째 선택", "마지막 선택"][i],
       x: target.data.x * t,
       y: target.data.y * t,
       radius: i === 2 ? 24 : 42 + tier * 10,
-      description: `필수 ${i + 1}/3 분기. 우회 후에도 다음 판단 지점을 거칩니다.`,
+      description: `${i + 1}번째 선택 지점입니다. 돌아서 가도 다음 선택 지점에 도착합니다.`,
     };
     return n;
   });
@@ -81,7 +81,7 @@ export function presetMap(
   return {
     name: `${themes[request.theme]} · ${difficulties[request.difficulty]}`,
     description:
-      "1차 접촉 → 2차 방해 구역 → 3차 최종 진입. 계속 진행하는 유닛은 3회의 판단을 거칩니다. 후퇴·방전·HP 소진 시 먼저 종료될 수 있습니다.",
+      "길을 세 번 골라 도착점까지 가는 게임이에요. 돌아가거나 체력·에너지가 다 떨어지면 먼저 끝나요.",
     nodes,
     edges,
     source: "local",

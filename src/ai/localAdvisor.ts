@@ -36,8 +36,8 @@ export function buildOptions(
   const specs = [
     {
       id: "A" as const,
-      title: "우회 기동",
-      subtitle: "DETOUR",
+      title: "돌아서 가기",
+      subtitle: "시간은 더 걸려도 안전하게",
       route: detour ?? [dest],
       speedFactor: 0.85,
       drain: 0.24,
@@ -48,8 +48,8 @@ export function buildOptions(
     },
     {
       id: "B" as const,
-      title: "고속 돌파",
-      subtitle: "RUSH",
+      title: "빠르게 지나가기",
+      subtitle: "빨리 가는 대신 자원에 주의",
       route: [dest],
       speedFactor: 1.65,
       drain: 0.5,
@@ -60,8 +60,8 @@ export function buildOptions(
     },
     {
       id: "C" as const,
-      title: retreat ? "후퇴" : "대기 및 재정비",
-      subtitle: retreat ? "RETREAT" : "REGROUP",
+      title: retreat ? "출발점으로 돌아가기" : "잠깐 쉬고 계속",
+      subtitle: retreat ? "이번 판을 멈추고 돌아오기" : "잠깐 쉬면서 힘 회복하기",
       route: retreat ? [d.home] : (detour ?? [dest]),
       speedFactor: retreat ? 1.15 : 0.75,
       drain: retreat ? 0 : 0.18,
@@ -151,7 +151,7 @@ export function buildOptions(
       energy,
       success,
       nextStageIndex,
-      toLabel: protectedReturn ? "Spawn" : destination.data.name,
+      toLabel: protectedReturn ? "출발점" : destination.data.name,
       distance: len,
       effectiveSpeed: speed,
       exposureSeconds,
@@ -164,12 +164,12 @@ export function buildOptions(
       recommended: false,
       reason:
         o.id === "A"
-          ? `${current.data.name}을 피해 다음 판단 지점으로 이동합니다. 예상 ${Math.ceil(seconds)}초, 잔량 ${energy.toFixed(1)}%로 노출을 줄입니다.`
+          ? `${current.data.name}을 피해 다음 선택 지점으로 이동합니다. 예상 ${Math.ceil(seconds)}초, 잔량 ${energy.toFixed(1)}%로 위험한 구역을 피해요.`
           : o.id === "B"
-            ? `다음 지점까지 속도 1.65배. 예상 HP 손실 ${hpLoss.toFixed(1)}, 에너지 ${cost.toFixed(1)}%를 소모합니다.`
+            ? `다음 지점까지 1.65배 빠르게 이동해요. 예상 체력 감소 ${hpLoss.toFixed(1)}, 에너지 ${cost.toFixed(1)}%를 씁니다.`
             : protectedReturn
-              ? "가상 보호 복귀 규칙입니다. 추가 손실 없이 돌아가지만 이번 미션은 실패합니다."
-              : `4초간 에너지 최대 6%와 HP 최대 8을 회복한 뒤 저속으로 다음 분기까지 이동합니다.`,
+              ? "체력과 에너지를 더 잃지 않고 출발점으로 돌아와요. 이번 판의 도착점에는 가지 않아요."
+              : `4초 쉬면서 에너지를 최대 6%, 체력을 최대 8 회복해요. 그 뒤 천천히 다음 선택 지점으로 가요.`,
     };
   });
   const viable = options.filter(

@@ -8,6 +8,7 @@ import {
   Sparkles,
   Flag,
 } from "lucide-react";
+import {gradeNames} from "./language";
 import { Dialog } from "./GameModals";
 import { useStore } from "./store";
 import { equipment } from "./gameSettings";
@@ -35,7 +36,7 @@ export function WorkspaceTools() {
       link.download = "TAC-FLOW-conditions.json";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setNotice("모든 노드·좌표·유닛 조건·맵 설정을 저장했습니다.");
+      setNotice("내 게임판과 캐릭터 설정을 파일로 저장했어요.");
     } catch (e) {
       setNotice((e as Error).message);
     }
@@ -44,9 +45,9 @@ export function WorkspaceTools() {
     if (!file) return;
     try {
       if (file.size > 2_000_000)
-        throw new Error("2MB 이하 JSON 파일을 선택하세요.");
+        throw new Error("2MB 이하의 설정 파일을 골라주세요.");
       s.importScenario(await file.text());
-      setNotice("시나리오와 유닛 조건을 복원했습니다. 실행 기록은 유지됩니다.");
+      setNotice("게임판과 캐릭터 설정을 불러왔어요. 지난 기록은 그대로예요.");
     } catch (e) {
       setNotice((e as Error).message);
     } finally {
@@ -58,44 +59,45 @@ export function WorkspaceTools() {
       <div className="workspace-tools">
         <div className="tools-group">
           <button
-            className="tool-action"
-            disabled={busy}
+            className={`tool-action ${s.practice?.step==="setup"?"practice-target":""}`}
+            data-practice-target="setup"
+            disabled={busy|| (!!s.practice&&s.practice.step!=="setup")}
             onClick={() => setModal("forces")}
           >
             <Settings2 size={14} />
-            유닛 설정
+            내 캐릭터 정하기
           </button>
           <span className="force-summary">
             {s.forces.count}대 · {equipment[s.forces.equipment].label} ·{" "}
-            {s.forces.speed}u/s · E{s.forces.energy}%
+            빠르기 {s.forces.speed} · 에너지 {s.forces.energy}%
           </span>
         </div>
         <div className="tools-group">
           <button
             className="tool-action"
-            disabled={busy}
+            disabled={busy||!!s.practice}
             onClick={() => setModal("history")}
           >
             <History size={14} />
             기록 보기 <span>{s.history.length}</span>
           </button>
-          <button className="tool-action" onClick={exportFile}>
+          <button className="tool-action" disabled={!!s.practice} onClick={exportFile}>
             <Download size={14} />
-            JSON 저장
+            설정 파일 저장
           </button>
           <button
             className="tool-action"
-            disabled={busy}
+            disabled={busy||!!s.practice}
             onClick={() => input.current?.click()}
           >
             <Upload size={14} />
-            JSON 불러오기
+            설정 파일 불러오기
           </button>
           <input
             ref={input}
             type="file"
             accept=".json,application/json"
-            aria-label="시나리오 JSON 파일"
+            aria-label="설정 파일 선택"
             hidden
             onChange={(e) => void importFile(e.target.files?.[0])}
           />
@@ -133,6 +135,7 @@ export function ForceModal({ close }: { close: () => void }) {
       </span>
       <input
         aria-label={label}
+        disabled={!!s.practice&&key==="count"}
         type="range"
         min={min}
         max={max}
@@ -147,12 +150,11 @@ export function ForceModal({ close }: { close: () => void }) {
     </label>
   );
   return (
-    <Dialog title="Blue 유닛 조건 설정" close={close} className="force-dialog">
-      <div className="dialog-kicker">FORCE SETUP · LOCAL ENGINE</div>
-      <h2>Blue 유닛 조건 설정</h2>
+    <Dialog title="내 캐릭터 정하기" close={close} className="force-dialog">
+      <div className="dialog-kicker">캐릭터의 수와 능력을 정해요</div>
+      <h2>내 캐릭터 정하기</h2>{s.practice&&<div className="practice-inline-hint">첫 연습은 캐릭터 한 개로 해요. 기본값을 살펴본 뒤 아래 ‘이대로 정하기’를 누르세요.</div>}
       <p>
-        라운드 시작 전에 편성을 정합니다. 설정은 노드·이동·소모·예측 수식에 바로
-        반영됩니다.
+        이번 판에서 움직일 캐릭터를 정해요. 처음에는 기본값 그대로 시작해도 괜찮아요.
       </p>
       <div className="gear-grid">
         {(Object.keys(equipment) as Equipment[]).map((key) => (
@@ -170,22 +172,19 @@ export function ForceModal({ close }: { close: () => void }) {
             <b>{equipment[key].label}</b>
             <span>{equipment[key].description}</span>
             <small>
-              HP {equipment[key].hp} · 소모 ×{equipment[key].drain}
+              체력 {equipment[key].hp} · 소모 ×{equipment[key].drain}
             </small>
           </button>
         ))}
       </div>
-      {slider("count", "투입 유닛 수", 1, 5, "대")}
-      {slider("speed", "이동 속도 Speed", 10, 60, "u/s")}
-      {slider("energy", "최대 에너지 Energy", 40, 100, "%")}
-      {slider("sensorRange", "감지 반경 Sensor Range", 20, 220, "u")}
+      {slider("count", "움직일 캐릭터 수", 1, 5, "대")}
+      {slider("speed", "움직이는 빠르기", 10, 60, "거리/초")}
+      {slider("energy", "에너지 (움직일 힘)", 40, 100, "%")}
+      {slider("sensorRange", "주변을 알아차리는 거리", 20, 220, "거리")}
       <div className="model-note">
         <Settings2 size={15} />
         <p>
-          HP {equipment[draft.equipment].hp} · 기본 소모 배율{" "}
-          {equipment[draft.equipment].drain}. 감지 반경의 8%만큼 일찍 이벤트를
-          감지하고, 감지 수치와 유닛 수가 구역 피해 배율에도 반영됩니다. 라운드
-          중에는 조건을 잠급니다.
+          이 캐릭터의 처음 체력은 {equipment[draft.equipment].hp}이에요. 빠르기가 높으면 빨리 움직이고, 에너지가 많으면 오래 움직여요. 주변을 알아차리는 거리가 크면 선택 지점을 더 일찍 발견해요. 시작한 뒤에는 설정을 잠깐 잠가요.
         </p>
       </div>
       <div className="result-actions">
@@ -199,7 +198,7 @@ export function ForceModal({ close }: { close: () => void }) {
             close();
           }}
         >
-          조건 적용
+          이대로 정하기
         </button>
       </div>
     </Dialog>
@@ -214,31 +213,31 @@ export function AARReport({
 }) {
   const s = useStore();
   return (
-    <Dialog title="AI 사후강평" close={close} className="aar-dialog">
-      <div className="dialog-kicker">AFTER-ACTION REVIEW · LOCAL RULES</div>
+    <Dialog title="한 판 결과 보기" close={close} className="aar-dialog">
+      <div className="dialog-kicker">어떻게 플레이했는지 함께 살펴봐요</div>
       <div className="aar-title">
         <div>
-          <h2>AI 사후강평</h2>
+          <h2>{s.practice?"연습을 마쳤어요!":"한 판 결과 보기"}</h2>
           <p>
-            {record.scenario} · {date(record.date)} KST
+            {record.scenario} · {date(record.date)} 한국시간
           </p>
         </div>
         <div className="grade-box">
-          <b>{record.grade}</b>
+          <b>{gradeNames[record.grade]}</b>
           <span>{record.score} / 100</span>
         </div>
       </div>
       <div className="unit-stats">
         <div>
-          <span>종합 작전 점수</span>
+          <span>이번 판 점수</span>
           <b>{record.score}</b>
         </div>
         <div>
-          <span>소요 시간</span>
+          <span>걸린 시간</span>
           <b>{timestamp(record.elapsed)}</b>
         </div>
         <div>
-          <span>Goal 도달</span>
+          <span>도착한 캐릭터</span>
           <b>
             {record.units.filter((u) => u.outcome === "goal").length}/
             {record.units.length}
@@ -250,9 +249,9 @@ export function AARReport({
         </div>
       </div>
       <div className="aar-conditions">
-        투입 {record.forces.count}대 ·{" "}
-        {equipment[record.forces.equipment].label} · Speed {record.forces.speed}{" "}
-        · Energy {record.forces.energy} · Sensor {record.forces.sensorRange}
+        캐릭터 {record.forces.count}개 ·{" "}
+        {equipment[record.forces.equipment].label} · 빠르기 {record.forces.speed}{" "}
+        · 에너지 {record.forces.energy} · 감지 거리 {record.forces.sensorRange}
       </div>
       <div className="result-units">
         {record.units.map((u) => (
@@ -261,21 +260,21 @@ export function AARReport({
             <span>
               {
                 {
-                  goal: "Goal 도달",
-                  retreated: "보호 복귀",
-                  depleted: "에너지 소진",
-                  defeated: "HP 소진",
+                  goal: "도착한 캐릭터",
+                  retreated: "출발점으로 돌아옴",
+                  depleted: "에너지가 다 떨어짐",
+                  defeated: "체력이 다 떨어짐",
                   playing: "진행 중",
                 }[u.outcome]
               }
             </span>
             <span>
-              HP {u.hp.toFixed(1)}/{u.maxHp} · E {u.energy.toFixed(1)}%
+              체력 {u.hp.toFixed(1)}/{u.maxHp} · 에너지 {u.energy.toFixed(1)}%
             </span>
           </div>
         ))}
       </div>
-      <h3>단계별 타임라인 · 실제 구간 변화</h3>
+      <h3>내가 고른 방법과 그 뒤에 생긴 일</h3>
       <div className="aar-timeline">
         {record.timeline.length ? (
           record.timeline.map((t, i) => (
@@ -286,29 +285,29 @@ export function AARReport({
                   {t.stage}단계 · {t.unitName} · {t.title}
                 </b>
                 <span>
-                  {t.zoneName} 이후 다음 판단 또는 종료까지{" "}
+                  {t.zoneName} 이후 다음 선택이나 게임 끝까지{" "}
                   {t.duration.toFixed(1)}초 · 에너지{" "}
                   {t.energyUsed >= 0 ? "소모" : "회복"}{" "}
-                  {Math.abs(t.energyUsed).toFixed(1)}% · HP 변화{" "}
+                  {Math.abs(t.energyUsed).toFixed(1)}% · 체력 변화{" "}
                   {(-t.hpLost).toFixed(1)}
                 </span>
                 <small>
-                  당시 예상: {t.predictedSeconds.toFixed(1)}초 / 잔량{" "}
+                  당시 예상: {t.predictedSeconds.toFixed(1)}초 / 남은 양{" "}
                   {t.predictedEnergy.toFixed(1)}%. 새 이벤트와 선택 변경으로
-                  실측과 다를 수 있습니다.
+                  실제 결과와 다를 수 있습니다.
                 </small>
               </div>
             </div>
           ))
         ) : (
-          <p>분기 선택 전에 라운드가 종료되었습니다.</p>
+          <p>길을 고르기 전에 게임이 끝났어요.</p>
         )}
       </div>
       <div className="review-columns">
         <section>
           <h3>
             <Sparkles size={14} />
-            잘한 점 · Strength
+            잘한 점
           </h3>
           {record.strengths.map((p, i) => (
             <p key={i}>{p}</p>
@@ -317,7 +316,7 @@ export function AARReport({
         <section>
           <h3>
             <Flag size={14} />
-            개선할 점 · Improvement
+            다음에 해볼 것
           </h3>
           {record.improvements.map((p, i) => (
             <p key={i}>{p}</p>
@@ -327,19 +326,17 @@ export function AARReport({
       <details className="score-basis">
         <summary>점수 계산 기준 보기</summary>
         <p>
-          Goal 도달률 × 55 + 평균 에너지 보존율 × 20 + 평균 HP 보존율 × 15 +
-          필수 단계 완료율 × 10. 전원 Goal 도달이 아니면 최대 69점. S ≥90, A
-          ≥75, B ≥55, C &lt;55. 기록은 로컬 규칙으로 생성하며 최신 30개를
-          보관합니다.
+          도착한 캐릭터 비율 × 55 + 남은 에너지 비율 × 20 + 남은 체력 비율 × 15 + 마친 선택 지점 비율 × 10이에요. 모두 도착하지 못하면 최대 69점이에요. 90점부터 ‘아주 잘했어요’, 75점부터 ‘잘했어요’, 55점부터 ‘괜찮아요’로 표시해요. 최근 30판을 보관해요.
         </p>
       </details>
       <div className="result-actions">
         <button className="button" onClick={close}>
           닫기
         </button>
-        {record.id === s.latestRecordId && s.status === "complete" && (
+        {s.practice&&<button className="button run-button" onClick={s.exitPractice}>연습 마치고 돌아가기</button>}
+        {!s.practice && record.id === s.latestRecordId && s.status === "complete" && (
           <button className="button run-button" onClick={s.reset}>
-            새 라운드 준비
+            한 판 더 준비하기
           </button>
         )}
       </div>
@@ -351,9 +348,9 @@ export function HistoryModal({ close }: { close: () => void }) {
   const [selected, setSelected] = useState<string[]>([]);
   const records = s.history.filter((r) => selected.includes(r.id));
   return (
-    <Dialog title="시뮬레이션 기록" close={close} className="history-dialog">
-      <div className="dialog-kicker">LOCAL HISTORY · SAVED RUNS</div>
-      <h2>시뮬레이션 기록</h2>
+    <Dialog title="지난 게임 기록" close={close} className="history-dialog">
+      <div className="dialog-kicker">이 브라우저에 저장된 지난 결과</div>
+      <h2>지난 게임 기록</h2>
       <p>
         브라우저에 저장된 최근 {s.history.length}/30개 결과입니다. 두 실행을
         선택하면 차이를 비교합니다.
@@ -365,11 +362,11 @@ export function HistoryModal({ close }: { close: () => void }) {
               <thead>
                 <tr>
                   <th>비교</th>
-                  <th>일시 / 시나리오</th>
-                  <th>투입 조건</th>
+                  <th>언제 / 어떤 게임판</th>
+                  <th>캐릭터 설정</th>
                   <th>점수</th>
-                  <th>시간 / 평균 잔량</th>
-                  <th>AAR</th>
+                  <th>시간 / 평균 남은 양</th>
+                  <th>결과</th>
                 </tr>
               </thead>
               <tbody>
@@ -391,18 +388,18 @@ export function HistoryModal({ close }: { close: () => void }) {
                     </td>
                     <td>
                       <b>{r.scenario}</b>
-                      <small>{date(r.date)} KST</small>
+                      <small>{date(r.date)} 한국시간</small>
                     </td>
                     <td>
                       {r.forces.count}대 · {equipment[r.forces.equipment].label}
                       <small>
-                        S {r.forces.speed} / E {r.forces.energy} / R{" "}
+                        빠르기 {r.forces.speed} / 에너지 {r.forces.energy} / 감지{" "}
                         {r.forces.sensorRange}
                       </small>
                     </td>
                     <td>
                       <b>
-                        {r.score} · {r.grade}
+                        {r.score} · {gradeNames[r.grade]}
                       </b>
                     </td>
                     <td>
@@ -422,7 +419,7 @@ export function HistoryModal({ close }: { close: () => void }) {
                           close();
                         }}
                       >
-                        상세
+                        자세히
                       </button>
                     </td>
                   </tr>
@@ -439,7 +436,7 @@ export function HistoryModal({ close }: { close: () => void }) {
                 {(records[0].elapsed - records[1].elapsed).toFixed(1)}초
               </span>
               <p>
-                표시 순서상 위 기록 − 아래 기록입니다. 맵과 투입 조건이 다르면
+                표시 순서상 위 기록 − 아래 기록입니다. 맵과 캐릭터 설정이 다르면
                 같은 조건의 실험으로 볼 수 없습니다.
               </p>
             </div>
@@ -448,15 +445,15 @@ export function HistoryModal({ close }: { close: () => void }) {
       ) : (
         <div className="history-empty">
           <History size={28} />
-          <h3>아직 저장된 실행이 없습니다.</h3>
-          <p>라운드가 끝나면 점수·조건·선택 이력이 자동으로 저장됩니다.</p>
+          <h3>아직 끝낸 게임이 없어요.</h3>
+          <p>한 판을 끝내면 점수와 선택한 내용이 여기에 자동으로 남아요.</p>
         </div>
       )}
       <div className="model-note">
         <History size={14} />
         <p>
-          새 맵 생성·초기화·JSON 불러오기는 실행 기록을 지우지 않습니다.
-          브라우저 데이터를 삭제하면 기록도 삭제됩니다. JSON 저장/불러오기는
+          새 맵 생성·초기화·설정 파일 불러오기는 실행 기록을 지우지 않습니다.
+          브라우저 데이터를 삭제하면 기록도 삭제됩니다. 설정 파일 저장/불러오기는
           시나리오 조건을 복원하며 기록 목록은 현재 브라우저에 유지합니다.
         </p>
       </div>

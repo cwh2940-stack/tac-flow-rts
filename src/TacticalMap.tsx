@@ -119,6 +119,7 @@ export function TacticalMap() {
     const element = logContainer.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [s.logs]);
+  useEffect(()=>{setCamera(fitCamera(s.nodes,{},size));},[s.scenario,!!s.practice,size.width,size.height]);
   const view = camera ?? fitCamera(s.nodes, s.drones, size);
   const scale = size.width / view.span;
   const project = (x: number, y: number) => ({
@@ -175,20 +176,20 @@ export function TacticalMap() {
       <div className="section-bar">
         <div className="section-title">
           <Map size={15} />
-          <b>Game Map</b>
-          <span className="outline-tag live-map-tag">LIVE 2D</span>
+          <b>캐릭터가 움직이는 지도</b>
+          <span className="outline-tag live-map-tag">지금 움직임</span>
         </div>
         <div className="tactical-map-status">
           <span
             className={`status-dot ${s.status === "running" ? "pulsing" : ""}`}
           />
           {s.status === "running"
-            ? "PLAYING"
+            ? "움직이는 중"
             : s.status === "paused"
-              ? "PAUSED"
+              ? "잠깐 멈춤"
               : s.status === "complete"
-                ? "COMPLETE"
-                : "STANDBY"}
+                ? "한 판 끝"
+                : "시작 전"}
           <span className="thin-divider" />
           {timestamp(s.elapsed)}
         </div>
@@ -199,7 +200,7 @@ export function TacticalMap() {
           data-testid="tactical-map"
           viewBox={`0 0 ${size.width} ${size.height}`}
           role="img"
-          aria-label="실시간 2D 게임 지도 — X 동쪽, Y 북쪽, 미터 단위"
+          aria-label="캐릭터가 움직이는 지도"
           onPointerMove={move}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
@@ -413,7 +414,7 @@ export function TacticalMap() {
                 className="map-node-marker"
                 role="button"
                 tabIndex={0}
-                aria-label={`${n.data.name} 지도 노드`}
+                aria-label={`${n.data.name} 지도 위 대상`}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
@@ -424,8 +425,8 @@ export function TacticalMap() {
                 onClick={() => s.select(n.id)}
               >
                 <title>
-                  {n.data.name} · ({world.x.toFixed(1)}, {world.y.toFixed(1)}) u
-                  · R {n.data.radius}u
+                  {n.data.name} · ({world.x.toFixed(1)}, {world.y.toFixed(1)}) 거리
+                  · 반지름 {n.data.radius}
                   {d ? ` · 에너지 ${d.battery.toFixed(1)}%` : ""}
                 </title>
                 <circle
@@ -444,30 +445,30 @@ export function TacticalMap() {
                 >
                   <Icon x={-7} y={-7} width={14} height={14} color={color} />
                 </g>
-                <text x="20" y="-2" className="map-node-label" fill={color}>
-                  {n.data.name}
+                <text x={s.practice&&size.width<600?0:20} y={s.practice&&size.width<600?(-34-(n.data.stage??0)%2*27):-2} textAnchor={s.practice&&size.width<600?"middle":"start"} className="map-node-label" fill={color}>
+                  {s.practice&&size.width<600?(n.data.kind==="ally"?"내 캐릭터":n.data.stage?`${n.data.stage}번째 선택`:n.data.name):n.data.name}
                 </text>
-                <text x="20" y="11" className="map-node-detail">
+                <text x="20" y="11" className={`map-node-detail ${s.practice&&size.width<600?"practice-mobile-detail":""}`}>
                   {d
-                    ? `HP ${d.hp.toFixed(0)} · ${d.battery.toFixed(1)}% · ${d.arrived ? "도착" : d.failed ? "중단" : `${n.data.speed} u/s`}`
-                    : `${world.x.toFixed(0)}, ${world.y.toFixed(0)} u`}
+                    ? `체력 ${d.hp.toFixed(0)} · ${d.battery.toFixed(1)}% · ${d.arrived ? "도착" : d.failed ? "중단" : `빠르기 ${n.data.speed}`}`
+                    : `${world.x.toFixed(0)}, ${world.y.toFixed(0)} 거리`}
                 </text>
               </g>
             );
           })}
           <text x={size.width - 48} y={size.height - 9} className="axis-label">
-            X / E →
+            가로 →
           </text>
           <text x="8" y="15" className="axis-label">
-            Y / N ↑
+            세로 ↑
           </text>
         </svg>
         <div className="map-top-hud">
           <span>
-            LOCAL GAME GRID <i /> FICTIONAL GAME TIME
+            게임 속 지도 <i /> 가상의 거리 단위
           </span>
           <span>
-            <Navigation size={11} />N
+            <Navigation size={11} />북쪽
           </span>
         </div>
         <div className="map-bottom-hud">
@@ -479,7 +480,7 @@ export function TacticalMap() {
               <Minus size={14} />
             </button>
             <button
-              title="전체 게임 지도 맞춤"
+              title="지도 전체 보기"
               onClick={() => setCamera(fitCamera(s.nodes, s.drones, size))}
             >
               <Expand size={14} />
@@ -495,12 +496,12 @@ export function TacticalMap() {
           )}
           <span className="map-live-scale">
             <i style={{ width: step * scale }} />
-            {step} u
+            {step} 거리
           </span>
         </div>
         {!mapNodes.length && (
           <div className="map-no-nodes">
-            Entity 또는 Event 노드를 추가하세요.
+            캐릭터나 선택 지점을 지도에 추가해 보세요.
           </div>
         )}
       </div>
@@ -508,18 +509,18 @@ export function TacticalMap() {
         <span>
           <LocateFixed size={11} />
           {pointer
-            ? `X ${pointer.x.toFixed(1)} / Y ${pointer.y.toFixed(1)} u`
-            : "X 동쪽 · Y 북쪽 · 단위 u"}
+            ? `가로 ${pointer.x.toFixed(1)} / 세로 ${pointer.y.toFixed(1)}`
+            : "가상의 게임 거리"}
           <span className="thin-divider" />
-          {mapNodes.length} objects
+          {mapNodes.length} 개 대상
         </span>
         <span>
           <Battery size={12} />
-          {hasRunning ? `${average.toFixed(1)}% AVG` : "READY"}
+          {hasRunning ? `${average.toFixed(1)}% 평균 에너지` : "준비됐어요"}
           <span className="thin-divider" />
           {hasRunning
             ? `${Object.values(s.drones).filter((d) => d.arrived).length}/${Object.keys(s.drones).length} 도착`
-            : "드래그로 지도 이동"}
+            : "마우스로 잡아서 지도 이동"}
         </span>
       </div>
       <div className={`operation-log ${expandedLogs ? "expanded" : ""}`}>
@@ -530,7 +531,7 @@ export function TacticalMap() {
         >
           <span>
             <Activity size={12} />
-            GAME LOG<span className="count">{s.logs.length}</span>
+            무슨 일이 있었나요?<span className="count">{s.logs.length}</span>
           </span>
           <span>
             {expandedLogs ? "접기" : "펼치기"}
@@ -541,7 +542,7 @@ export function TacticalMap() {
           className="operation-log-lines"
           ref={logContainer}
           role="log"
-          aria-label="타임스탬프 게임 로그"
+          aria-label="시간별 진행 기록"
           aria-live="polite"
         >
           {s.logs.map((log, i) => {

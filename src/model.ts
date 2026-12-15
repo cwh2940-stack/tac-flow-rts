@@ -29,61 +29,61 @@ export const catalog: Record<
   { label: string; ko: string; category: string; color: string }
 > = {
   start: {
-    label: "Spawn",
-    ko: "플레이어 시작 지점",
+    label: "출발점",
+    ko: "캐릭터가 출발하는 곳",
     category: "SCENARIO",
     color: "green",
   },
   success: {
-    label: "Victory",
+    label: "성공 표시",
     ko: "게임 승리",
     category: "SCENARIO",
     color: "green",
   },
   fail: {
-    label: "Defeat",
+    label: "종료 표시",
     ko: "게임 패배",
     category: "SCENARIO",
     color: "red",
   },
   ally: {
-    label: "Blue Unit",
-    ko: "플레이어 유닛",
+    label: "내 캐릭터",
+    ko: "내가 움직이는 캐릭터",
     category: "ENTITY",
     color: "green",
   },
   enemy: {
-    label: "Red Sensor Zone",
-    ko: "Red 감시 구역",
+    label: "감시 구역",
+    ko: "체력이 줄 수 있는 구역",
     category: "ENTITY",
     color: "red",
   },
   target: {
-    label: "Goal",
-    ko: "게임 목표 지점",
+    label: "도착점",
+    ko: "도착하면 성공하는 곳",
     category: "ENTITY",
     color: "cyan",
   },
   weather: {
-    label: "Hazard Zone",
+    label: "방해 구역",
     ko: "게임 방해 구역",
     category: "EVENT",
     color: "amber",
   },
   jamming: {
-    label: "Interference Zone",
+    label: "신호가 약한 구역",
     ko: "신호 방해 구역",
     category: "EVENT",
     color: "amber",
   },
   checkpoint: {
-    label: "Checkpoint",
+    label: "선택 지점",
     ko: "중간 판단 지점",
     category: "EVENT",
     color: "cyan",
   },
   ambush: {
-    label: "Energy Drain Zone",
+    label: "에너지가 줄어드는 구역",
     ko: "에너지 소모 구역",
     category: "EVENT",
     color: "red",
@@ -127,7 +127,7 @@ export function makeNode(
       radius: kind === "jamming" ? 150 : kind === "target" ? 50 : 100,
       description:
         kind === "ally"
-          ? "가상 Blue 팀 유닛입니다. HP와 에너지를 관리하며 Goal까지 이동하세요."
+          ? "내 캐릭터입니다. 체력과 에너지를 살펴보며 도착점까지 이동하세요."
           : "",
     },
   };

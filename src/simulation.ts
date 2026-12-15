@@ -70,7 +70,7 @@ export function launch(nodes: TacticalNode[], edges: Edge[]) {
     return {
       drones,
       logs: [],
-      error: "Spawn, Blue Unit, Goal 노드를 각각 하나 이상 추가하세요.",
+      error: "출발점, 내 캐릭터, 도착점 카드를 하나씩 넣어주세요.",
     };
   const stages = stageNodes(nodes).map((n) => n.id);
   for (const n of allies) {
@@ -113,7 +113,7 @@ export function launch(nodes: TacticalNode[], edges: Edge[]) {
     logs: [
       logAt(
         0,
-        `로컬 엔진 시작 · ${allies.length}개 유닛 · ${stages.length}단계 필수 분기`,
+        `게임 시작 · 캐릭터 ${allies.length}개 · 선택 지점 ${stages.length}개`,
       ),
     ],
   };
@@ -269,7 +269,7 @@ export function advance(
       logs.push(
         logAt(
           elapsed - dt + used,
-          `${unit.data.name} · ${outcome === "goal" ? "Goal 도달" : outcome === "retreated" ? "Spawn 복귀" : outcome === "depleted" ? "에너지 소진" : "HP 소진"}`,
+          `${unit.data.name} · ${outcome === "goal" ? "도착점 도착" : outcome === "retreated" ? "출발점 복귀" : outcome === "depleted" ? "에너지 소진" : "체력이 다 떨어짐"}`,
         ),
       );
     if (energy <= 20 && !d.lowBatteryWarned)

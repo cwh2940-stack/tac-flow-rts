@@ -10,6 +10,9 @@ import { configureUnits, defaultForces, validForces } from "./gameSettings.ts";
 import type { ForceConfig } from "./gameSettings.ts";
 import { presetMap, defaultMapSettings } from "./ai/localGenerator.ts";
 import type { GameMap, MapRequest } from "./ai/localGenerator.ts";
+import {createPracticeMap} from "./tutorial.ts";
+import type {PracticeProgress} from "./tutorial.ts";
+import {easyDefaultName,gradeNames} from "./language.ts";
 import { createReview } from "./ai/review.ts";
 import type { RunRecord } from "./ai/review.ts";
 import { ensureStages } from "./stages.ts";
@@ -53,6 +56,16 @@ type State = {
   history: RunRecord[];
   reviewId: string | null;
   latestRecordId: string | null;
+  practice: PracticeProgress|null;
+  practiceBackup: GameSnapshot|null;
+  practiceReport: RunRecord|null;
+  practiceIntroOpen:boolean;
+  tutorialSeen:boolean;
+  tutorialCompleted:boolean;
+  openPracticeIntro:()=>void;
+  closePracticeIntro:()=>void;
+  beginPractice:()=>void;
+  exitPractice:()=>void;
   choose: (id: "A" | "B" | "C") => void;
   closeResult: () => void;
   showResult: (id?: string) => void;
@@ -72,16 +85,24 @@ type State = {
   reset: () => void;
   tick: (dt?: number) => void;
 };
+type GameSnapshot=Pick<State,'nodes'|'edges'|'selectedId'|'scenario'|'status'|'elapsed'|'activeId'|'visited'|'logs'|'drones'|'decision'|'choices'|'resultOpen'|'reviewId'|'mapNotice'|'forces'|'runForces'|'mapSettings'>;
+const snapshotKeys=['nodes','edges','selectedId','scenario','status','elapsed','activeId','visited','logs','drones','decision','choices','resultOpen','reviewId','mapNotice','forces','runForces','mapSettings'] as const;
+function snapshotGame(s:State):GameSnapshot{return structuredClone(Object.fromEntries(snapshotKeys.map(key=>[key,s[key]]))) as GameSnapshot;}
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
       ...fresh(),
+      practice:null,practiceBackup:null,practiceReport:null,practiceIntroOpen:false,tutorialSeen:false,tutorialCompleted:false,
+      openPracticeIntro:()=>{const s=get();set({practiceIntroOpen:true,...(s.status==='running'?{status:'paused' as Status}:{})});},
+      closePracticeIntro:()=>set({practiceIntroOpen:false,tutorialSeen:true}),
+      beginPractice:()=>{const s=get();const backup=s.practiceBackup??snapshotGame(s);if(backup.status==='running')backup.status='paused';const map=createPracticeMap();const prepared=configureUnits(map.nodes,map.edges,{...defaultForces});set({...fresh(),...prepared,forces:{...defaultForces},runForces:{...defaultForces},mapSettings:map.settings,scenario:map.name,selectedId:prepared.nodes.find(n=>n.data.kind==='ally')!.id,mapNotice:map.notice,logs:[logAt(0,'처음 한 판을 시작합니다. 위쪽 안내 버튼을 차례대로 눌러보세요.')],practice:{step:'setup'},practiceBackup:backup,practiceReport:null,practiceIntroOpen:false,tutorialSeen:true});},
+      exitPractice:()=>{const s=get();if(!s.practiceBackup){set({practice:null,practiceIntroOpen:false});return;}set({...s.practiceBackup,practice:null,practiceBackup:null,practiceReport:null,practiceIntroOpen:false,tutorialSeen:true,tutorialCompleted:s.tutorialCompleted||s.practice?.step==='done'||s.status==='complete'});},
       nodes: initialNodes(),
       edges: initialEdges(),
       selectedId: initial.nodes.find((n) => n.data.kind === "ally")!.id,
       scenario: base.name,
       logs: [logAt(0, base.notice)],
-      mapNotice: "LOCAL · 3단계 분기 엔진",
+      mapNotice: "세 번 고르는 게임",
       forces: { ...defaultForces },
       runForces: { ...defaultForces },
       mapSettings: { ...defaultMapSettings },
@@ -89,7 +110,7 @@ export const useStore = create<State>()(
       latestRecordId: null,
       onNodesChange: (changes) => {
         const s = get();
-        if (s.status === "running" || s.status === "paused") return;
+        if (s.status === "running" || s.status === "paused" || s.practice) return;
         const remove = changes
           .filter((c) => c.type === "remove")
           .map((c) => c.id);
@@ -120,12 +141,12 @@ export const useStore = create<State>()(
         });
       },
       onEdgesChange: (c) => {
-        if (!["running", "paused"].includes(get().status))
+        if (!get().practice && !["running", "paused"].includes(get().status))
           set((s) => ({ edges: applyEdgeChanges(c, s.edges) }));
       },
       connect: (c) => {
         if (
-          !["running", "paused"].includes(get().status) &&
+          !get().practice && !["running", "paused"].includes(get().status) &&
           c.source !== c.target
         )
           set((s) => ({
@@ -142,7 +163,7 @@ export const useStore = create<State>()(
         })),
       add: (kind) => {
         const s = get();
-        if (["running", "paused"].includes(s.status)) return;
+        if (s.practice || ["running", "paused"].includes(s.status)) return;
         if (kind === "ally") {
           if (s.forces.count >= 5) return;
           s.configure({ ...s.forces, count: s.forces.count + 1 });
@@ -165,7 +186,7 @@ export const useStore = create<State>()(
         });
       },
       update: (id, data) => {
-        if (["running", "paused"].includes(get().status)) return;
+        if (get().practice || ["running", "paused"].includes(get().status)) return;
         set((s) => ({
           nodes: s.nodes.map((n) =>
             n.id === id ? { ...n, data: { ...n.data, ...data } } : n,
@@ -174,7 +195,7 @@ export const useStore = create<State>()(
       },
       remove: (id) => {
         const s = get();
-        if (["running", "paused"].includes(s.status)) return;
+        if (s.practice || ["running", "paused"].includes(s.status)) return;
         const n = s.nodes.find((n) => n.id === id);
         if (n?.data.kind === "ally" && s.forces.count <= 1) return;
         set({
@@ -191,22 +212,24 @@ export const useStore = create<State>()(
       configure: (config) => {
         const s = get();
         if (["running", "paused"].includes(s.status)) return;
-        const forces = validForces(config);
+        const forces = validForces(s.practice?{...config,count:1}:config);
         const result = configureUnits(s.nodes, s.edges, forces);
         set({
           ...fresh(),
           ...result,
           forces,
+          ...(s.practice?{practice:{step:'map' as const}}:{}),
           selectedId: result.nodes.find((n) => n.data.kind === "ally")!.id,
           logs: [
             logAt(
               0,
-              `유닛 조건 적용 · ${forces.count}대 / ${forces.equipment} / Speed ${forces.speed} / Energy ${forces.energy} / Sensor ${forces.sensorRange}`,
+              `캐릭터 설정 완료 · ${forces.count}개 / 빠르기 ${forces.speed} / 에너지 ${forces.energy}% / 감지 거리 ${forces.sensorRange}`,
             ),
           ],
         });
       },
-      applyMap: (map) => {
+      applyMap: (requestedMap) => {
+        const map=get().practice?createPracticeMap():requestedMap;
         if (["running", "paused"].includes(get().status)) return;
         const stages = ensureStages(map.nodes, map.edges);
         const prepared = configureUnits(
@@ -218,15 +241,17 @@ export const useStore = create<State>()(
           ...fresh(),
           ...prepared,
           scenario: map.name,
+          ...(get().practice?{practice:{step:"play" as const}}:{}),
           selectedId: prepared.nodes.find((n) => n.data.kind === "ally")!.id,
           mapSettings: { ...map.settings },
-          mapNotice: "LOCAL · " + map.notice,
+          mapNotice: map.notice,
           logs: [logAt(0, map.notice), logAt(0, map.description)],
         });
       },
       run: () => {
         const s = get();
         if (s.decision) return;
+        if(s.practice&&['setup','map','review','done'].includes(s.practice.step))return;
         if (s.status === "paused") {
           set({
             status: "running",
@@ -246,6 +271,7 @@ export const useStore = create<State>()(
           ...fresh(),
           ...prepared,
           status: "running",
+          ...(s.practice?{practice:{step:"playing" as const}}:{}),
           drones: result.drones,
           runForces: { ...s.forces, count: Object.keys(result.drones).length },
           logs: result.logs,
@@ -260,17 +286,14 @@ export const useStore = create<State>()(
             logs: [...s.logs, logAt(s.elapsed, "게임 일시정지")].slice(-300),
           });
       },
-      reset: () =>
-        set({
-          ...fresh(),
-          logs: [logAt(0, "라운드 초기화 · 저장된 기록과 조건은 유지합니다.")],
-        }),
+      reset:()=>{if(get().practice){get().beginPractice();return;}set({...fresh(),logs:[logAt(0,'처음 상태로 돌아왔습니다. 기록과 설정은 그대로 남아 있습니다.')]});},
       tick: (dt = 0.05) => {
         const s = get();
         if (s.status !== "running" || !Number.isFinite(dt) || dt <= 0) return;
         const r = advance(s.nodes, s.drones, dt, s.elapsed + dt);
         const elapsed = s.elapsed + r.duration;
         const logs = [...s.logs, ...r.logs];
+        let practiceReport=s.practiceReport;
         let history = s.history,
           reviewId = s.reviewId,
           latestRecordId = s.latestRecordId;
@@ -285,13 +308,12 @@ export const useStore = create<State>()(
             drones: r.drones,
             names: Object.fromEntries(s.nodes.map((n) => [n.id, n.data.name])),
           });
-          history = [report, ...s.history].slice(0, 30);
-          reviewId = report.id;
-          latestRecordId = report.id;
+          if(s.practice){practiceReport=report;}else{history=[report,...s.history].slice(0,30);latestRecordId=report.id;}
+          reviewId=report.id;
           logs.push(
             logAt(
               elapsed,
-              `AAR 자동 저장 · ${report.score}점 / ${report.grade}등급`,
+              `${s.practice?'연습 결과':'게임 결과 저장'} · ${report.score}점 / ${gradeNames[report.grade]}`,
             ),
           );
         }
@@ -300,6 +322,8 @@ export const useStore = create<State>()(
           drones: r.drones,
           status: r.complete ? "complete" : r.decision ? "paused" : "running",
           decision: r.decision,
+          practiceReport,
+          ...(s.practice?{practice:{step:r.complete?"review" as const:r.decision?"decision" as const:"playing" as const}}:{}),
           resultOpen: r.complete,
           history,
           reviewId,
@@ -337,25 +361,27 @@ export const useStore = create<State>()(
         set({
           drones: applyOptionToUnit(s.drones, unitId, zoneId, o),
           choices: [...s.choices, choice],
+          ...(s.practice?{practice:{step:"playing" as const}}:{}),
           decision: null,
           status: "running",
           logs: [
             ...s.logs,
             logAt(
               s.elapsed,
-              `${choice.unitName} · ${stage}단계 Option ${optionId} ${o.title}`,
+              `${choice.unitName} · ${stage}번째 선택 · ${o.title}`,
             ),
           ].slice(-300),
         });
       },
-      closeResult: () => set({ resultOpen: false }),
+      closeResult:()=>set(s=>({resultOpen:false,...(s.practice?{practice:{step:'done' as const},tutorialCompleted:true}:{})})),
       showResult: (id) => {
+        if(get().practice&&get().practiceReport){set({resultOpen:true,reviewId:get().practiceReport!.id});return;}
         const record = id ?? get().latestRecordId;
         if (record && get().history.some((r) => r.id === record))
           set({ reviewId: record, resultOpen: true });
       },
       exportScenario: () => {
-        const s = get();
+        const current=get();const s=current.practiceBackup??current;
         const data = validateScenario({
           format: "tac-flow-rts",
           version: 4,
@@ -368,6 +394,7 @@ export const useStore = create<State>()(
         return JSON.stringify(data, null, 2);
       },
       importScenario: (text) => {
+        if(get().practice)throw new Error("연습을 마친 뒤 설정 파일을 불러오세요.");
         if (["running", "paused"].includes(get().status))
           throw new Error("게임을 초기화한 뒤 불러오세요.");
         const file = parseScenario(text);
@@ -379,11 +406,11 @@ export const useStore = create<State>()(
           forces: file.forces,
           mapSettings: file.mapSettings,
           selectedId: file.nodes.find((n) => n.data.kind === "ally")!.id,
-          mapNotice: "LOCAL · JSON 조건 복원",
+          mapNotice: "설정 파일을 불러왔어요",
           logs: [
             logAt(
               0,
-              "JSON의 유닛 조건·노드·맵 설정을 복원했습니다. 이전 실행 기록은 유지합니다.",
+              "게임판과 캐릭터 설정을 불러왔어요. 지난 기록은 그대로 남아 있어요.",
             ),
           ],
         });
@@ -391,7 +418,7 @@ export const useStore = create<State>()(
     }),
     {
       name: "tac-flow-v1",
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => ({
         getItem: (key) => {
           try {
@@ -419,6 +446,7 @@ export const useStore = create<State>()(
             ...n.data,
             hp: n.data.hp ?? 100,
             equipment: n.data.equipment ?? ("balanced" as const),
+            name:easyDefaultName(n.data.name,n.data.kind),
           },
         }));
         const count = Math.max(
@@ -434,20 +462,11 @@ export const useStore = create<State>()(
           mapSettings: old.mapSettings ?? defaultMapSettings,
           history: old.history ?? [],
           latestRecordId: old.latestRecordId ?? null,
-          mapNotice: "LOCAL · 이전 맵 복원 / 실행 시 3단계 보장",
+          tutorialSeen:old.tutorialSeen??false,tutorialCompleted:old.tutorialCompleted??false,
+          mapNotice: "저장된 게임판을 불러왔어요",
         };
       },
-      partialize: (s) => ({
-        nodes: s.nodes,
-        edges: s.edges,
-        scenario: s.scenario,
-        selectedId: s.selectedId,
-        forces: s.forces,
-        mapSettings: s.mapSettings,
-        history: s.history,
-        latestRecordId: s.latestRecordId,
-        mapNotice: s.mapNotice,
-      }),
+      partialize:(s)=>{const saved=s.practiceBackup??s;return {nodes:saved.nodes,edges:saved.edges,scenario:saved.scenario,selectedId:saved.selectedId,forces:saved.forces,mapSettings:saved.mapSettings,history:s.history,latestRecordId:s.latestRecordId,mapNotice:saved.mapNotice,tutorialSeen:s.tutorialSeen,tutorialCompleted:s.tutorialCompleted};},
     },
   ),
 );

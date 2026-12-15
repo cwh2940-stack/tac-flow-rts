@@ -51,6 +51,8 @@ import { catalog, useStore } from "./store";
 import type { Kind, TacticalNode } from "./store";
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
+import {PracticeEntry,PracticeGuide} from "./PracticeGuide";
+import {groupNames} from "./language";
 import { WorkspaceTools } from "./RunTools";
 import { DecisionModal, ResultModal, GenerateModal } from "./GameModals";
 import { TacticalMap } from "./TacticalMap";
@@ -89,9 +91,9 @@ function TacticalCard({ data, id, selected }: NodeProps<TacticalNode>) {
       <div className="node-top">
         <span>
           <i />
-          {meta.category}
+          {groupNames[meta.category]}
         </span>
-        <span>{id.slice(-2).toUpperCase()}</span>
+        <span>{data.stage ? `${data.stage}번째` : ""}</span>
       </div>
       <div className="node-title">
         <div className="node-icon">
@@ -107,7 +109,7 @@ function TacticalCard({ data, id, selected }: NodeProps<TacticalNode>) {
           <>
             <span>
               <Zap size={11} />
-              {data.speed} u/s
+              {data.speed} 거리/초
             </span>
             <span>
               <Battery size={12} />
@@ -118,18 +120,18 @@ function TacticalCard({ data, id, selected }: NodeProps<TacticalNode>) {
             data.kind,
           ) ? (
           <>
-            <span>SENSOR FIELD</span>
-            <span>R {data.radius}u</span>
+            <span>구역 범위</span>
+            <span>반지름 {data.radius}</span>
           </>
         ) : data.kind === "start" ? (
           <>
-            <span>ENTRY POINT</span>
-            <span className="green-text">READY</span>
+            <span>출발 위치</span>
+            <span className="green-text">준비됨</span>
           </>
         ) : (
           <>
-            <span>{data.kind === "target" ? "OBJECTIVE" : "CONDITION"}</span>
-            <span>{data.kind === "target" ? "GOAL" : "CONFIGURED"}</span>
+            <span>{data.kind === "target" ? "목표" : "규칙"}</span>
+            <span>{data.kind === "target" ? "도착점" : "설정됨"}</span>
           </>
         )}
       </div>
@@ -153,21 +155,22 @@ function Header({ onAI, onHelp }: { onAI: () => void; onHelp: () => void }) {
           <b>
             TAC<span>—</span>FLOW
           </b>
-          <span className="version">GAME 0.4</span>
+          <span className="version">쉬운 게임 0.5</span>
         </a>
         <div className="header-center">
           <span className="environment-dot" />
-          FICTIONAL RTS · STRATEGY SANDBOX
+          길을 고르며 배우는 가상 전략 게임
         </div>
         <div className="header-right">
           <span className="saved" title={s.mapNotice}>
-            <span className="source-chip">LOCAL AI</span>
-            <CheckCheck size={14} /> 로컬 자동 저장
+            <span className="source-chip">인터넷 없이 실행</span>
+            <CheckCheck size={14} /> 자동 저장
           </span>
+          <PracticeEntry/>
           <button className="icon-button" title="사용 도움말" onClick={onHelp}>
             <CircleHelp size={18} />
           </button>
-          <div className="avatar">OP</div>
+          <div className="avatar">나</div>
         </div>
       </header>
       <div className="mission-bar">
@@ -176,30 +179,31 @@ function Header({ onAI, onHelp }: { onAI: () => void; onHelp: () => void }) {
             <GitBranch size={19} />
           </span>
           <div>
-            <span className="eyebrow">WORKSPACE / SCENARIO 01</span>
+            <span className="eyebrow">지금 플레이할 게임판</span>
             <h1>
               {s.scenario}
-              <span className="outline-tag">GAME</span>
+              <span className="outline-tag">게임</span>
             </h1>
           </div>
         </div>
         <div className="mission-actions">
           <button
-            className="button ai-button"
+            className={`button ai-button ${s.practice?.step==="map"?"practice-target":""}`}
+            data-practice-target="map"
             onClick={onAI}
-            disabled={s.status === "running" || s.status === "paused"}
+            disabled={s.status === "running" || s.status === "paused" || (!!s.practice&&s.practice.step!=="map")}
           >
-            <Sparkles size={15} /> AI 시나리오 생성{" "}
-            <span className="tiny-tag">MAP</span>
+            <Sparkles size={15} /> 새 게임판 만들기{" "}
+            <span className="tiny-tag">지도</span>
           </button>
           <span className="separator" />
           <div className="playback">
             <button
-              title="재생 초기화"
-              className="icon-button"
+              title="처음부터 다시 하기"
+              className="button reset-button"
               onClick={s.reset}
             >
-              <RotateCcw size={16} />
+              <RotateCcw size={16} />{s.practice?"연습 다시하기":"처음부터"}
             </button>
             {s.status === "complete" && (
               <button
@@ -211,7 +215,9 @@ function Header({ onAI, onHelp }: { onAI: () => void; onHelp: () => void }) {
             )}
             <span className="timer">{clock(s.elapsed)}</span>
             <button
-              className={`button run-button ${s.status === "running" ? "is-running" : ""}`}
+              className={`button run-button ${s.status === "running" ? "is-running" : ""} ${s.practice?.step==="play"?"practice-target":""}`}
+              data-practice-target="play"
+              disabled={!!s.practice&&["setup","map","review","done"].includes(s.practice.step)}
               onClick={s.status === "running" ? s.pause : s.run}
             >
               {s.status === "running" ? (
@@ -220,10 +226,10 @@ function Header({ onAI, onHelp }: { onAI: () => void; onHelp: () => void }) {
                 <Play size={14} fill="currentColor" />
               )}
               {s.status === "running"
-                ? "일시정지"
+                ? "잠깐 멈추기"
                 : s.status === "paused"
-                  ? "이어 실행"
-                  : "시뮬레이션 실행"}
+                  ? "계속하기"
+                  : "게임 시작"}
             </button>
           </div>
         </div>
@@ -238,24 +244,24 @@ function Palette() {
   const add = useStore((s) => s.add);
   const nodes = useStore((s) => s.nodes);
   const running = useStore(
-    (s) => s.status === "running" || s.status === "paused",
+    (s) => s.status === "running" || s.status === "paused" || !!s.practice,
   );
   return (
     <aside className="palette">
       <div className="panel-heading">
         <span>
-          <Layers size={15} /> Node Palette
+          <Layers size={15} /> 지도에 추가하기
         </span>
         <span className="count">{Object.keys(catalog).length}</span>
       </div>
       <p className="panel-description">
-        노드를 추가하고 시나리오를 설계하세요.
+        직접 지도를 꾸밀 때 사용하는 목록이에요.
       </p>
       <div className="search">
         <Search size={14} />
         <input
-          aria-label="노드 검색"
-          placeholder="노드 검색..."
+          aria-label="추가할 대상 찾기"
+          placeholder="추가할 대상 찾기..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -265,7 +271,7 @@ function Palette() {
         {["SCENARIO", "ENTITY", "EVENT"].map((group, i) => (
           <section className="palette-group" key={group}>
             <div className="group-label">
-              <span>{group}</span>
+              <span>{groupNames[group]}</span>
               <span>0{i + 1}</span>
             </div>
             {(Object.keys(catalog) as Kind[])
@@ -305,13 +311,13 @@ function Palette() {
           <MousePointer2 size={17} />
         </div>
         <p>
-          클릭하여 노드 추가
+          누르면 카드 추가
           <br />
-          <span>핸들을 드래그하여 연결</span>
+          <span>카드 옆 점을 끌어서 연결</span>
         </p>
       </div>
       <div className="palette-summary">
-        <span>SCENARIO NODES</span>
+        <span>지도 위 대상</span>
         <b>
           {String(nodes.length).padStart(2, "0")} <span>/ 99</span>
         </b>
@@ -336,15 +342,15 @@ function NodeEditor() {
       <div className="section-bar">
         <div className="section-title">
           <GitBranch size={15} />
-          <b>Scenario Editor</b>
-          <span className="section-subtitle">노드 기반 시나리오</span>
+          <b>게임판 직접 수정하기</b>
+          <span className="section-subtitle">카드를 연결해 지도 꾸미기</span>
         </div>
         <div className="section-meta">
           <span className="status-dot" />
-          LIVE SYNC <span className="thin-divider" />
-          {s.nodes.length} nodes <span>·</span> {s.edges.length} connections
+          바로 반영됨 <span className="thin-divider" />
+          {s.nodes.length} 개 카드 <span>·</span> {s.edges.length} 개 연결
           <button
-            title="전체 노드 보기"
+            title="카드 전체 보기"
             className="icon-button"
             onClick={() => flow.fitView({ padding: 0.2, duration: 300 })}
           >
@@ -355,9 +361,10 @@ function NodeEditor() {
       <div className="flow-wrapper">
         <div className="canvas-label">
           <span className="small-square" />
-          SCENARIO FLOW<span>01</span>
+          이동 순서 카드<span>01</span>
         </div>
         <ReactFlow<TacticalNode>
+          ariaLabelConfig={{'minimap.ariaLabel':'작은 지도','handle.ariaLabel':'연결점','node.a11yDescription.default':'선택하려면 Enter, 이동하려면 방향키, 지우려면 Delete를 누르세요.','node.a11yDescription.keyboardDisabled':'카드를 선택하려면 Enter를 누르세요.','edge.a11yDescription.default':'연결선을 선택하려면 Enter, 지우려면 Delete를 누르세요.'}}
           nodes={s.nodes}
           edges={s.edges}
           nodeTypes={nodeTypes}
@@ -421,37 +428,37 @@ function NodeEditor() {
               <Minus size={16} />
             </button>
             <button
-              title="캔버스 맞춤"
+              title="화면에 맞추기"
               onClick={() => flow.fitView({ padding: 0.22, duration: 300 })}
             >
               <Expand size={15} />
             </button>
             <span />
             <button
-              title="미니맵 표시 전환"
+              title="작은 지도 켜기/끄기"
               onClick={() => setMinimap(!minimap)}
             >
               <Map size={16} />
             </button>
           </div>
-          <span className="canvas-help">스크롤로 확대 · 드래그로 이동</span>
+          <span className="canvas-help">휠로 크기 조절 · 잡아서 이동</span>
         </div>
       </div>
       <div className="editor-footer">
         <span>
           <span className="status-dot" />
           {s.status === "running"
-            ? "게임 시뮬레이션 실행 중"
+            ? "게임 진행 중"
             : s.status === "paused"
-              ? "재생 일시정지"
+              ? "잠깐 멈춤"
               : s.status === "complete"
                 ? "게임 종료"
                 : "편집 모드"}
         </span>
         <span>
-          React Flow <span className="footer-version">12</span>
+          카드 편집 도구 <span className="footer-version">12</span>
           <span className="thin-divider" />
-          GRID 20 × 20
+          카드 배치 간격 20
         </span>
       </div>
     </section>
@@ -468,16 +475,16 @@ function Inspector() {
         <div className="panel-heading">
           <span>
             <Settings2 size={15} />
-            Inspector
+            선택한 대상 바꾸기
           </span>
         </div>
         <div className="inspector-empty">
           <MousePointer2 size={26} />
-          <h3>노드를 선택하세요</h3>
+          <h3>바꾸고 싶은 대상을 누르세요</h3>
           <p>
-            캔버스에서 노드를 클릭하면
+            위쪽 카드나 지도 위 대상을 누르면
             <br />
-            세부 설정을 수정할 수 있습니다.
+            이곳에서 이름과 위치를 바꿀 수 있어요.
           </p>
         </div>
       </aside>
@@ -521,7 +528,7 @@ function Inspector() {
       <div className="panel-heading">
         <span>
           <Settings2 size={15} />
-          Inspector
+          선택한 대상 바꾸기
         </span>
         <button
           className="icon-button"
@@ -538,7 +545,7 @@ function Inspector() {
         <div>
           <strong>{d.name}</strong>
           <span>
-            {catalog[d.kind].category} <i /> {node.id.toUpperCase()}
+            {groupNames[catalog[d.kind].category]}
           </span>
         </div>
         <span className="node-color-dot" />
@@ -548,13 +555,13 @@ function Inspector() {
           className={tab === "properties" ? "active-tab" : ""}
           onClick={() => setTab("properties")}
         >
-          Properties
+          설정
         </button>
         <button
-          className={tab === "connections" ? "active-tab" : ""}
-          onClick={() => setTab("connections")}
+          className={tab === "개 연결" ? "active-tab" : ""}
+          onClick={() => setTab("개 연결")}
         >
-          Connections{" "}
+          연결된 카드{" "}
           <span>
             {
               s.edges.filter(
@@ -564,9 +571,9 @@ function Inspector() {
           </span>
         </button>
       </div>
-      {tab === "connections" ? (
+      {tab === "개 연결" ? (
         <div className="connection-list">
-          <div className="group-label">CONNECTED NODES</div>
+          <div className="group-label">연결된 카드</div>
           {s.edges
             .filter((e) => e.source === node.id || e.target === node.id)
             .map((e) => (
@@ -588,7 +595,7 @@ function Inspector() {
             ))}
           {!s.edges.some(
             (e) => e.source === node.id || e.target === node.id,
-          ) && <p>연결된 노드가 없습니다.</p>}
+          ) && <p>연결된 카드가 없어요.</p>}
         </div>
       ) : (
         <fieldset
@@ -598,20 +605,20 @@ function Inspector() {
           {telemetry && (
             <div className="telemetry-box">
               <div className="group-label">
-                LIVE TELEMETRY{" "}
+                지금 상태{" "}
                 <span>
                   {telemetry.arrived
-                    ? "ARRIVED"
+                    ? "도착했어요"
                     : telemetry.failed
-                      ? "STOPPED"
-                      : s.status.toUpperCase()}
+                      ? "멈췄어요"
+                      : ({ready:"준비됨",running:"이동 중",paused:"잠깐 멈춤",complete:"게임 끝"})[s.status]}
                 </span>
               </div>
               <b>
                 {telemetry.x.toFixed(1)}, {telemetry.y.toFixed(1)} u
               </b>
               <span>
-                HP {telemetry.hp.toFixed(0)} · 에너지{" "}
+                체력 {telemetry.hp.toFixed(0)} · 에너지{" "}
                 {telemetry.battery.toFixed(1)}%
               </span>
               <progress max="100" value={telemetry.battery} />
@@ -619,10 +626,10 @@ function Inspector() {
           )}
           <div className="form-section">
             <div className="group-label">
-              GENERAL <ChevronDown size={12} />
+              기본 설정 <ChevronDown size={12} />
             </div>
             <label className="field">
-              노드 이름{" "}
+              이름{" "}
               <input
                 value={d.name}
                 maxLength={50}
@@ -630,7 +637,7 @@ function Inspector() {
               />
             </label>
             <div className="field">
-              노드 유형{" "}
+              종류{" "}
               <div className="readonly-field">
                 <span className={catalog[d.kind].color}>
                   <Icon size={13} />
@@ -642,11 +649,11 @@ function Inspector() {
           </div>
           <div className="form-section">
             <div className="group-label">
-              POSITION <span>GAME UNITS</span>
+              지도 위 위치 <span>게임 거리 단위</span>
             </div>
             <div className="field-row">
-              {numeric("좌표 X", "x", "u", 100000)}
-              {numeric("좌표 Y", "y", "u", 100000)}
+              {numeric("가로 위치", "x", "거리", 100000)}
+              {numeric("세로 위치", "y", "거리", 100000)}
             </div>
             <p className="field-hint">
               <Focus size={11} /> 게임 지도 기준 좌표
@@ -654,12 +661,12 @@ function Inspector() {
           </div>
           <div className="form-section">
             <div className="group-label">
-              PARAGAME UNITS <ChevronDown size={12} />
+              능력과 범위 <ChevronDown size={12} />
             </div>
-            {numeric("HP", "hp", "HP", 200)}
-            {numeric("이동 속도", "speed", "u/s", 100)}
+            {numeric("체력", "hp", "", 200)}
+            {numeric("움직이는 빠르기", "speed", "거리/초", 100)}
             <label className="field battery-label">
-              설정 에너지{" "}
+              처음 에너지{" "}
               <span className="green-text">
                 {d.battery}
                 <small> %</small>
@@ -678,14 +685,14 @@ function Inspector() {
                 <span>100%</span>
               </div>
             </label>
-            {numeric("구역 반경", "radius", "u")}
+            {numeric("주변을 알아차리는 거리", "radius", "거리")}
           </div>
           <div className="form-section description-section">
-            <div className="group-label">DESCRIPTION</div>
+            <div className="group-label">설명</div>
             <label className="field">
               <textarea
                 aria-label="설명"
-                placeholder="노드에 대한 설명을 입력하세요..."
+                placeholder="이 대상에 대한 설명을 적어보세요."
                 rows={3}
                 value={d.description}
                 maxLength={500}
@@ -704,7 +711,7 @@ function Inspector() {
           disabled={s.status === "running" || s.status === "paused"}
           onClick={() => s.remove(node.id)}
         >
-          <Trash2 size={13} /> 노드 삭제
+          <Trash2 size={13} /> 선택한 대상 지우기
         </button>
       </div>
     </aside>
@@ -712,7 +719,7 @@ function Inspector() {
 }
 
 function App() {
-  const [modal, setModal] = useState<"ai" | "help" | null>(null);
+  const [modal, setModal] = useState<"ai" | null>(null);
   const status = useStore((s) => s.status);
   const tick = useStore((s) => s.tick);
 
@@ -734,8 +741,8 @@ function App() {
     return () => window.removeEventListener("keydown", close);
   }, []);
   return (
-    <div className="app-shell">
-      <Header onAI={() => setModal("ai")} onHelp={() => setModal("help")} />
+    <div className={`app-shell ${useStore(s=>!!s.practice)?"practice-mode":""}`}>
+      <Header onAI={() => setModal("ai")} onHelp={()=>useStore.getState().openPracticeIntro()} />
       <main className="workspace">
         <Palette />
         <div className="center-workspace">
@@ -752,57 +759,23 @@ function App() {
       <footer className="global-footer">
         <span>
           <Shield size={11} />
-          TAC-FLOW · FICTIONAL RTS GAME
+          TAC-FLOW · 가상 길찾기 게임
           <span className="thin-divider" />
-          LOCAL ENGINE 04
+          쉬운 안내 제공
         </span>
         <span>
           <span className="status-dot" />
-          SYSTEM OPERATIONAL
+          정상 작동 중
           <span className="thin-divider" />
           <Signal size={12} />
-          LOCAL SESSION
+          이 브라우저에 저장됨
         </span>
       </footer>
       <DecisionModal />
       <ResultModal />
       {modal === "ai" && <GenerateModal close={() => setModal(null)} />}{" "}
-      {modal === "help" && (
-        <div className="modal-backdrop" onClick={() => setModal(null)}>
-          <div
-            className="modal help-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="icon-button modal-close"
-              title="닫기"
-              onClick={() => setModal(null)}
-            >
-              <X size={18} />
-            </button>
-            <span className="eyebrow green-text">QUICK START</span>
-            <h2>시나리오 워크스페이스</h2>
-            <ol>
-              <li>왼쪽 팔레트에서 노드를 클릭해 추가합니다.</li>
-              <li>노드 양옆 핸들을 드래그하여 연결합니다.</li>
-              <li>노드를 선택하고 Inspector에서 속성을 수정합니다.</li>
-              <li>실행 버튼으로 Spawn에서 Goal까지 Blue 유닛을 이동합니다.</li>
-            </ol>
-            <p>
-              Delete로 선택 항목을 삭제합니다. 실행 중에는 노드 추가·삭제·연결이
-              잠깁니다. 위험 구역에 진입하면 자동 정지하며 전략을 선택해야
-              합니다. 필수 3단계 판단을 거친 뒤 Goal로 이동합니다. 유닛 조건과
-              종료 기록은 브라우저에 자동 저장됩니다.
-            </p>
-            <div className="modal-notice">
-              지도는 가상 게임 좌표계이며 X는 동쪽, Y는 북쪽입니다. 에너지와
-              HP는 가상 게임 수식으로 감소합니다. 우회·돌파·후퇴 전략은 실제
-              경로와 속도에 반영됩니다. Reset은 궤적과 에너지를 초기 설정으로
-              되돌립니다.
-            </div>
-          </div>
-        </div>
-      )}
+      <PracticeGuide/>
+
     </div>
   );
 }

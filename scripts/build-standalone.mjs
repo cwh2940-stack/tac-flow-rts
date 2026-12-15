@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
-const root=resolve('.');let html=readFileSync(resolve(root,'dist/index.html'),'utf8');
+const root=resolve('.');let html=readFileSync(resolve(root,'dist/index.html'),'utf8').replaceAll('\r\n','\n');
 const script=html.match(/<script[^>]*src="([^"]+)"[^>]*><\/script>/);const style=html.match(/<link[^>]*href="([^"]+\.css)"[^>]*>/);
 if(!script||!style)throw new Error('Build output must contain a single entry script and stylesheet.');
 const js=readFileSync(resolve(root,'dist',script[1].replace(/^\//,'')),'utf8').replaceAll('</script','<\\/script');

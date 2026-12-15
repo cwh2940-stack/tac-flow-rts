@@ -30,7 +30,7 @@ export function validateScenario(value: unknown): ScenarioFile {
     !Array.isArray(raw.edges) ||
     raw.edges.length > 180
   )
-    throw new Error("TAC-FLOW v4 시나리오 JSON을 선택하세요.");
+    throw new Error("이 게임에서 저장한 설정 파일을 골라주세요.");
   const forces = validForces(raw.forces);
   const settings = raw.mapSettings;
   if (
@@ -117,7 +117,7 @@ export function validateScenario(value: unknown): ScenarioFile {
     units !== forces.count
   )
     throw new Error(
-      "Spawn 1개, Goal 및 설정 수와 일치하는 Blue 유닛이 필요합니다.",
+      "출발점 한 개와 도착점, 설정한 수만큼의 캐릭터가 필요해요.",
     );
   const edgeIds = new Set<string>();
   const edges: Edge[] = raw.edges.map((e) => {
