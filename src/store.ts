@@ -12,7 +12,7 @@ import { presetMap, defaultMapSettings } from "./ai/localGenerator.ts";
 import type { GameMap, MapRequest } from "./ai/localGenerator.ts";
 import {createPracticeMap} from "./tutorial.ts";
 import type {PracticeProgress} from "./tutorial.ts";
-import {easyDefaultName,gradeNames} from "./language.ts";
+import {easyDefaultName,easyDefaultDescription,easyScenarioName,gradeNames} from "./language.ts";
 import { createReview } from "./ai/review.ts";
 import type { RunRecord } from "./ai/review.ts";
 import { ensureStages } from "./stages.ts";
@@ -418,7 +418,7 @@ export const useStore = create<State>()(
     }),
     {
       name: "tac-flow-v1",
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => ({
         getItem: (key) => {
           try {
@@ -447,6 +447,7 @@ export const useStore = create<State>()(
             hp: n.data.hp ?? 100,
             equipment: n.data.equipment ?? ("balanced" as const),
             name:easyDefaultName(n.data.name,n.data.kind),
+            description:easyDefaultDescription(n.data.description),
           },
         }));
         const count = Math.max(
@@ -456,7 +457,7 @@ export const useStore = create<State>()(
         return {
           nodes,
           edges: old.edges ?? initialEdges(),
-          scenario: old.scenario ?? base.name,
+          scenario: easyScenarioName(old.scenario ?? base.name),
           selectedId: old.selectedId ?? null,
           forces: { ...defaultForces, ...old.forces, count },
           mapSettings: old.mapSettings ?? defaultMapSettings,
