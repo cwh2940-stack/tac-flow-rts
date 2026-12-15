@@ -11,7 +11,7 @@ export type GameMap = {
   description: string;
   nodes: TacticalNode[];
   edges: Edge[];
-  source: "local";
+  source: "local" | "openai";
   notice: string;
   settings: MapRequest;
 };

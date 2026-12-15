@@ -6,8 +6,10 @@ import { distance } from "./navigation";
 import {PracticeDecisionTip} from "./PracticeGuide";
 import { AARReport } from "./RunTools";
 import { timestamp } from "./simulation";
-import { difficulties, generateMap, themes } from "./scenarios";
+import { difficulties, themes } from "./scenarios";
 import type { MapRequest } from "./scenarios";
+import {createMap} from './ai/openaiClient';
+import {useAIConnection,AIConnectionNote} from './OnlineAI';
 
 export function Dialog({
   children,
@@ -266,28 +268,32 @@ export function ResultModal() {
 }
 export function GenerateModal({ close }: { close: () => void }) {
   const s = useStore();
+  const {status}=useAIConnection();
+  const [online,setOnline]=useState(false),[busy,setBusy]=useState(false);
+  const pending=useRef(false);
   const [request, setRequest] = useState<MapRequest>({ ...s.mapSettings });
   return (
-    <Dialog title="새 게임판 만들기" close={close} className="generator-dialog">
+    <Dialog title="새 게임판 만들기" close={busy?undefined:close} className="generator-dialog">
       <div className="ai-orb">
         <Sparkles size={25} />
       </div>
-      <div className="dialog-kicker">인터넷 없이 바로 만드는 게임판</div>
+      <div className="dialog-kicker">무료 만들기 · 선택하면 유료 AI 사용</div>
       <h2>{s.practice?"초보자 연습 지도 만들기":"새 게임판 만들기"}</h2>
       <p>
         각 게임판에는 길을 고르는 지점이 세 번 나와요.
       </p>
       <form
-        onSubmit={(e) => {
+        onSubmit={async(e) => {
           e.preventDefault();
-          s.applyMap(generateMap(request));
-          close();
+          if(pending.current)return;
+          pending.current=true;setBusy(true);
+          try{const map=await createMap(request,!s.practice&&online);s.applyMap(map);close();}finally{pending.current=false;setBusy(false);}
         }}
       >
         <label className="field">
           어떤 장소에서 할까요?
           <select
-            disabled={!!s.practice}
+            disabled={!!s.practice||busy}
             aria-label="어떤 장소에서 할까요?"
             value={s.practice?"coast":request.theme}
             onChange={(e) =>
@@ -307,7 +313,7 @@ export function GenerateModal({ close }: { close: () => void }) {
         <label className="field">
           얼마나 어렵게 할까요?
           <select
-            disabled={!!s.practice}
+            disabled={!!s.practice||busy}
             aria-label="얼마나 어렵게 할까요?"
             value={s.practice?"easy":request.difficulty}
             onChange={(e) =>
@@ -327,7 +333,7 @@ export function GenerateModal({ close }: { close: () => void }) {
         <label className="field">
           원하는 지도가 있나요? (선택)
           <textarea
-            disabled={!!s.practice}
+            disabled={!!s.practice||busy}
             aria-label="원하는 지도 설명"
             value={request.prompt}
             maxLength={500}
@@ -338,17 +344,18 @@ export function GenerateModal({ close }: { close: () => void }) {
         </label>
         <div className="api-state">
           <span className="status-dot" />
-          인터넷이나 별도 가입 없이 바로 만들어요.
+          {s.practice?'초보자 연습은 항상 무료예요.':'기본은 무료예요. 유료 AI는 아래에서 직접 선택하세요.'}
         </div>
+        {!s.practice&&<div className="online-ai-choice"><AIConnectionNote status={status}/><label><input type="checkbox" checked={online} disabled={busy||!status?.configured||status.used>=status.limit} onChange={e=>setOnline(e.target.checked)}/>이번 게임판은 유료 AI로 만들기 (요청 1회)</label><p>선택한 장소·난이도·설명을 OpenAI에 보내요. 오류가 나면 무료 게임판으로 이어지며, 유료 요청을 자동 재시도하지 않아요.</p></div>}
         <div className="model-note">
           <Shield size={14} />
           <p>
             캐릭터 설정은 그대로 두고 게임판만 바꿔요. 길을 세 번 골라 도착점까지 가보세요. 돌아가거나 체력·에너지가 다 떨어지면 먼저 끝나요.
           </p>
         </div>
-        <button className="button ai-button generator-submit" type="submit">
+        <button className="button ai-button generator-submit" type="submit" disabled={busy}>
           <Sparkles size={16} />
-          {s.practice?"연습 지도 만들기":"이 게임판으로 정하기"}
+          {busy?'게임판을 만들고 있어요…':s.practice?"연습 지도 만들기":online?'유료 AI로 만들기 (1회)':'무료로 이 게임판 만들기'}
         </button>
       </form>
     </Dialog>

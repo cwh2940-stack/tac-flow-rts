@@ -155,7 +155,7 @@ function Header({ onAI, onHelp }: { onAI: () => void; onHelp: () => void }) {
           <b>
             TAC<span>—</span>FLOW
           </b>
-          <span className="version">쉬운 게임 0.5</span>
+          <span className="version">쉬운 게임 0.6</span>
         </a>
         <div className="header-center">
           <span className="environment-dot" />
@@ -235,6 +235,7 @@ function Header({ onAI, onHelp }: { onAI: () => void; onHelp: () => void }) {
         </div>
       </div>
       <WorkspaceTools />
+      {s.mapNotice.includes('무료 게임판으로 대신')&&<div className="ai-fallback-notice" role="status">{s.mapNotice}</div>}
     </>
   );
 }
@@ -733,13 +734,6 @@ function App() {
     }, 50);
     return () => clearInterval(id);
   }, [status, tick]);
-  useEffect(() => {
-    const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setModal(null);
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, []);
   return (
     <div className={`app-shell ${useStore(s=>!!s.practice)?"practice-mode":""}`}>
       <Header onAI={() => setModal("ai")} onHelp={()=>useStore.getState().openPracticeIntro()} />

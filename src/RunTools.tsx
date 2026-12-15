@@ -9,6 +9,7 @@ import {
   Flag,
 } from "lucide-react";
 import {gradeNames} from "./language";
+import {OnlineReview} from './OnlineAI';
 import { Dialog } from "./GameModals";
 import { useStore } from "./store";
 import { equipment } from "./gameSettings";
@@ -323,6 +324,7 @@ export function AARReport({
           ))}
         </section>
       </div>
+      {!s.practice&&<OnlineReview record={record}/>}
       <details className="score-basis">
         <summary>점수 계산 기준 보기</summary>
         <p>
